@@ -1,0 +1,17 @@
+# Segredos e configuracao local
+.env
+
+# Dados baixados e logs
+dados/
+logs/
+*.dump
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# BI e editores
+*.pbix
+.vscode/
+.idea/

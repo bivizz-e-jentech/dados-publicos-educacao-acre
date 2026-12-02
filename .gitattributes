@@ -1,0 +1,4 @@
+# Mantem quebra de linha Linux (LF): estes arquivos rodam no servidor.
+* text=auto eol=lf
+*.png binary
+*.pem text eol=lf

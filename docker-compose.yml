@@ -1,0 +1,49 @@
+name: dados-educacao-acre
+
+services:
+  dados-postgres:
+    image: postgres:18
+    container_name: dados-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PG_DB}
+      POSTGRES_USER: ${PG_USER}
+      POSTGRES_PASSWORD: ${PG_PASSWORD}
+      BI_READ_USER: ${BI_READ_USER}
+      BI_READ_PASSWORD: ${BI_READ_PASSWORD}
+      TZ: America/Rio_Branco
+    # Preso ao localhost por padrao. Para expor a um BI externo, ponha SSL e firewall antes
+    # (docs/OPERACAO.md, secao "Expor o banco").
+    ports:
+      - "${PG_BIND:-127.0.0.1}:${PG_PORT:-5434}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./sql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${PG_USER} -d ${PG_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Job de coleta: nao fica rodando. Executado pelo cron do host:
+  #   docker compose run --rm coletor
+  coletor:
+    build: .
+    container_name: dados-coletor
+    profiles: ["job"]
+    env_file: .env
+    environment:
+      # Por padrao usa o banco desta stack. Para apontar para um banco externo,
+      # defina PG_HOST/PG_PORT_INTERNA no .env.
+      PG_HOST: ${PG_HOST:-dados-postgres}
+      PG_PORT_INTERNA: ${PG_PORT_INTERNA:-5432}
+      TZ: America/Rio_Branco
+    volumes:
+      - ./dados:/app/dados
+      - ./logs:/app/logs
+    depends_on:
+      dados-postgres:
+        condition: service_healthy
+
+volumes:
+  pgdata:

@@ -1,0 +1,17 @@
+# Agenda da coleta (usuario do host que esta no grupo docker).
+# Instalar:  crontab orquestracao/crontab.txt   (substitui o crontab do usuario)
+# Conferir:  crontab -l
+#
+# - Horarios em UTC (o cron do Ubuntu nao respeita CRON_TZ): 07:00 UTC = 02:00 em Rio Branco.
+# - flock: uma rodada nunca comeca em cima da outra.
+# - -T: sem terminal (o cron nao tem TTY).
+# - O cron usa a imagem ja construida: depois de mudar o codigo, rode `docker compose build coletor`.
+#
+# Rotina completa (todos os coletores menos o PNCP, historico, SQL e etapa geografica).
+0 7 * * * cd /opt/dados-educacao-acre && /usr/bin/flock -w 900 /tmp/dados-coletor.lock /usr/bin/docker compose run --rm -T coletor >> logs/cron.log 2>&1
+#
+# PNCP em horario proprio (06:00 em Rio Branco): a API costuma dar 503 de madrugada e e lenta.
+0 11 * * * cd /opt/dados-educacao-acre && /usr/bin/flock -w 900 /tmp/dados-coletor.lock /usr/bin/docker compose run --rm -T coletor python -m orquestracao.executar pncp >> logs/cron.log 2>&1
+#
+# Repescagem ao meio-dia: so os coletores cuja ultima execucao deu erro; se nenhum falhou, termina.
+0 17 * * * cd /opt/dados-educacao-acre && /usr/bin/flock -n /tmp/dados-coletor.lock /usr/bin/docker compose run --rm -T coletor python -m orquestracao.executar repescagem >> logs/cron.log 2>&1
